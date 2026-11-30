@@ -1,0 +1,1 @@
+# This step has no local secrets. Use the NOTES KV binding in wrangler.jsonc.
