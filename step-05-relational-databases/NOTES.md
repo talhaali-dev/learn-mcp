@@ -85,3 +85,7 @@ The update, insert and delete examples should be run as separate transactions in
 ## Client checks
 
 Use MCP Inspector against local `/mcp`, then connect the deployed endpoint in Claude and ChatGPT. Ask: “Explain the sales schema and its keys”; “What was monthly revenue?”; “Which products sold most?”; “Who were the best customers?”; and “Why did the old spreadsheet give one customer two cities?” The first answer should use `describe_schema`, the next three `answer_business_question`, and the last `compare_designs`. Save the required screenshots after testing the live endpoint.
+
+The ChatGPT check used the deployed `answer_business_question` tool with `monthly_revenue` and reported 1,077.75 across 12 months of sample sales. The screenshot is saved as `chatgpt.png` in this step folder.
+
+![ChatGPT monthly revenue check](chatgpt.png)
