@@ -10,4 +10,4 @@ From this folder, run `npm install`, `npm run typecheck`, `npm test`, and `npm r
 
 On 2026-11-30, the Workers runtime test passed 20 concurrent `greet` calls, and the typecheck passed. The deployed endpoint returned both tools from `tools/list` and successfully answered live `greet` and `get_time` calls.
 
-ChatGPT also returned the Stockroom greeting for Talha and the time in Asia/Karachi from the connected server. The first screenshot is saved as `chatgpt-test.png`; the submission screenshot still needs the tool activity expanded and private browser tabs hidden.
+ChatGPT also returned the Stockroom greeting for Talha and the time in Asia/Karachi from the connected server. The result is captured in `chatgpt.png`. The screenshot shows the tool results, while ChatGPT's activity details are collapsed in the capture.
