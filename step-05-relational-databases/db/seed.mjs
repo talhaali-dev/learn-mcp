@@ -1,0 +1,33 @@
+import pg from 'pg';
+
+const { NEON_URL, ORG_ID } = process.env;
+if (!NEON_URL || !ORG_ID) throw new Error('Set NEON_URL and ORG_ID (your Better Auth organization ID).');
+if (ORG_ID === 'demo-stockroom') throw new Error('Use your own company ID, not the demo ID.');
+const client = new pg.Client({ connectionString: NEON_URL, ssl: { rejectUnauthorized: true } });
+await client.connect();
+try {
+  await client.query('BEGIN');
+  // This copies sample rows into the signed-in company; it never accepts an
+  // organization ID from an MCP tool call.
+  const copies = [
+    ['staging.flat_sales', 'raw_id, order_id, ordered_at, customer_id, customer_name, customer_email, customer_city, product_id, product_name, category_name, unit_price, quantity, extra_products'],
+    ['customers', 'customer_id, name, email, city'],
+    ['categories', 'category_id, name'],
+    ['products', 'product_id, category_id, name, catalog_price'],
+    ['orders', 'order_id, customer_id, ordered_at'],
+    ['order_items', 'order_id, line_no, product_id, quantity, unit_price'],
+  ];
+  for (const [table, columns] of copies) {
+    const result = await client.query(
+      `INSERT INTO ${table} (org_id, ${columns}) SELECT $1, ${columns} FROM ${table} WHERE org_id = 'demo-stockroom' ON CONFLICT DO NOTHING`,
+      [ORG_ID],
+    );
+    console.log(`${table}: ${result.rowCount} row(s) copied`);
+  }
+  await client.query('COMMIT');
+} catch (error) {
+  await client.query('ROLLBACK');
+  throw error;
+} finally {
+  await client.end();
+}
