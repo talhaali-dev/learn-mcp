@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import pg from 'pg';
+import { evaluate } from '../evals/remote.mjs';
+
+const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+const base = config.vars.PUBLIC_URL;
+const remote = base.startsWith('https://');
+const callback = 'http://127.0.0.1:9999/callback';
+const clientMeta = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientInfo': { name: 'step-09-live-smoke', version: '1.0.0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+};
+
+async function post(path, body, cookie) {
+  return fetch(`${base}${path}`, { method: 'POST', headers: {
+    'content-type': 'application/json', origin: base, ...(cookie ? { cookie } : {}),
+  }, body: JSON.stringify(body), redirect: 'manual' });
+}
+
+async function connect(label) {
+  const registered = await post('/api/auth/oauth2/register', {
+    client_name: `Step 09 ${label} smoke`, redirect_uris: [callback], application_type: 'native',
+    token_endpoint_auth_method: 'none',
+  });
+  assert.equal(registered.status, 201, `register: ${await registered.clone().text()}`);
+  const { client_id: clientId } = await registered.json();
+  const verifier = crypto.randomUUID() + crypto.randomUUID();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = Buffer.from(digest).toString('base64url');
+  const authorize = new URL(`${base}/api/auth/oauth2/authorize`);
+  for (const [key, value] of Object.entries({
+    response_type: 'code', client_id: clientId, redirect_uri: callback,
+    scope: 'openid profile offline_access mcp:sales:read', state: 'smoke',
+    code_challenge: challenge, code_challenge_method: 'S256', resource: `${base}/mcp`,
+  })) authorize.searchParams.set(key, value);
+  const first = await fetch(authorize, { redirect: 'manual' });
+  assert.ok(first.status === 302 || first.status === 200);
+  const signInLocation = first.status === 302 ? first.headers.get('location') : (await first.json()).url;
+  const signInUrl = new URL(signInLocation, base);
+  assert.equal(signInUrl.pathname, '/sign-in');
+  const email = `step09-${label}-${crypto.randomUUID()}@example.com`;
+  const signup = await post('/api/auth/sign-up/email', {
+    name: `Step 09 ${label}`, email, password: crypto.randomUUID() + 'Aa1!',
+    oauth_query: signInUrl.search.slice(1),
+  });
+  assert.equal(signup.status, 200, `signup: ${await signup.clone().text()}`);
+  const cookie = signup.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie);
+  const signedUp = await signup.json();
+  const selectUrl = new URL(signedUp.url, base);
+  assert.equal(selectUrl.pathname, '/select-organization');
+  const selection = await fetch(selectUrl, { headers: { cookie } });
+  assert.equal(selection.status, 200);
+  const orgsResponse = await fetch(`${base}/api/auth/organization/list`, { headers: { cookie } });
+  assert.equal(orgsResponse.status, 200);
+  const organizations = await orgsResponse.json();
+  assert.equal(organizations.length, 1);
+  const orgId = organizations[0].id;
+  const active = await post('/api/auth/organization/set-active', { organizationId: orgId }, cookie);
+  assert.equal(active.status, 200);
+  const continued = await post('/api/auth/oauth2/continue', { postLogin: true, oauth_query: selectUrl.search.slice(1) }, cookie);
+  assert.equal(continued.status, 200, `continue: ${await continued.clone().text()}`);
+  const consentUrl = new URL((await continued.json()).url, base);
+  assert.equal(consentUrl.pathname, '/consent');
+  const consent = await post('/api/auth/oauth2/consent', { accept: true, oauth_query: consentUrl.search.slice(1) }, cookie);
+  assert.equal(consent.status, 200, `consent: ${await consent.clone().text()}`);
+  const code = new URL((await consent.json()).url).searchParams.get('code');
+  assert.ok(code);
+  const tokenResponse = await fetch(`${base}/api/auth/oauth2/token`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: callback,
+      client_id: clientId, code_verifier: verifier, resource: `${base}/mcp` }),
+  });
+  assert.equal(tokenResponse.status, 200, `token: ${await tokenResponse.clone().text()}`);
+  const { access_token: token } = await tokenResponse.json();
+  assert.ok(token);
+  return { token, orgId };
+}
+
+async function tool(token, name, args = {}) {
+  const response = await fetch(`${base}/mcp`, { method: 'POST', headers: {
+    authorization: `Bearer ${token}`, 'content-type': 'application/json',
+    accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28',
+    'Mcp-Method': 'tools/call', 'Mcp-Name': name,
+  }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name, arguments: args, _meta: clientMeta } }) });
+  assert.equal(response.status, 200, `${name}: ${await response.clone().text()}`);
+  const json = await response.json();
+  assert.equal(json.result?.isError, undefined, `${name}: ${JSON.stringify(json)}`);
+  return json.result.structuredContent;
+}
+
+const shared = await connect('shared');
+if (process.argv.includes('--background-only')) {
+  const csv = 'customer_id,ordered_at,product_id,quantity\nmissing-customer,2026-12-01,missing-product,1';
+  const started = await tool(shared.token, 'bulk_import_orders', { csv });
+  assert.ok(started.importId);
+  async function until(read, done, label) {
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+      const result = await read();
+      if (done(result)) return result;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    throw new Error(`${label} did not finish in three minutes.`);
+  }
+  const imported = await until(() => tool(shared.token, 'get_import_status',
+    { importId: started.importId }), (status) => status.state === 'finished', 'Import');
+  assert.deepEqual([imported.done, imported.failed], [0, 1]);
+  console.log('Live queue import completed and reported its bad row.');
+  process.exit(0);
+}
+const sharedCompanies = await tool(shared.token, 'list_my_companies');
+assert.equal(sharedCompanies.companies[0].tier, 'shared');
+await tool(shared.token, 'get_company_settings');
+await tool(shared.token, 'list_orders', { limit: 1 });
+console.log('Shared token: company and sales tools passed.');
+
+if (process.argv.includes('--widgets-only')) {
+  async function mcp(method, params, name) {
+    const response = await fetch(`${base}/mcp`, { method: 'POST', headers: {
+      authorization: `Bearer ${shared.token}`, 'content-type': 'application/json',
+      accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': method, ...(name ? { 'Mcp-Name': name } : {}),
+    }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: clientMeta } }) });
+    assert.equal(response.status, 200, `${method}: ${await response.clone().text()}`);
+    return (await response.json()).result;
+  }
+  const list = await mcp('tools/list', {});
+  for (const [name, uri] of [
+    ['list_orders', 'ui://stockroom/orders'],
+    ['get_sales_summary', 'ui://stockroom/sales'],
+    ['show_order_form', 'ui://stockroom/order-form'],
+  ]) {
+    assert.equal(list.tools.find((entry) => entry.name === name)?._meta?.ui?.resourceUri, uri);
+    const resource = await mcp('resources/read', { uri }, uri);
+    assert.equal(resource.contents[0].mimeType, 'text/html;profile=mcp-app');
+    assert.ok(resource.contents[0].text.includes('<div id="root"></div>'));
+  }
+  await tool(shared.token, 'get_sales_summary', { groupBy: 'month' });
+  await tool(shared.token, 'show_order_form');
+  console.log('Live Step 09 widget tools and HTML resources passed.');
+  process.exit(0);
+}
+
+const enterprise = await connect('enterprise');
+// Register as shared once, then move the empty test company to its dedicated route.
+await tool(enterprise.token, 'list_my_companies');
+const route = spawnSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', remote ? '--remote' : '--local', '--command',
+  `UPDATE tenants SET tier = 'enterprise', database_binding = 'ENTERPRISE_HYPERDRIVE' WHERE org_id = '${enterprise.orgId}'`], { encoding: 'utf8' });
+assert.equal(route.status, 0, route.stderr || route.stdout);
+const enterpriseCompanies = await tool(enterprise.token, 'list_my_companies');
+assert.equal(enterpriseCompanies.companies[0].tier, 'enterprise');
+await tool(enterprise.token, 'get_company_settings');
+await tool(enterprise.token, 'list_orders', { limit: 1 });
+await tool(enterprise.token, 'update_company_settings', { currency: 'EUR', fiscalYearStart: 4, salesThreshold: 12345 });
+console.log('Enterprise token: dedicated route and company settings passed.');
+
+if (process.env.NEON_URL) {
+  const sharedUrl = process.env.NEON_URL;
+  const enterpriseUrl = new URL(sharedUrl);
+  enterpriseUrl.pathname = '/stockroom_enterprise';
+  for (const [name, url, expected] of [
+    ['shared', sharedUrl, false], ['enterprise', enterpriseUrl.toString(), true],
+  ]) {
+    const db = new pg.Client({ connectionString: url });
+    await db.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query("SELECT set_config('app.tenant_id', $1, true)", [enterprise.orgId]);
+      const result = await db.query('SELECT currency FROM company_settings WHERE org_id = $1', [enterprise.orgId]);
+      await db.query('ROLLBACK');
+      assert.equal(result.rows.length > 0, expected, `${name} database route`);
+    } finally { await db.end(); }
+  }
+  console.log('Enterprise setting exists only in the dedicated database.');
+}
+
+async function seedProduct(orgId, database) {
+  const sharedUrl = process.env.NEON_URL;
+  if (!sharedUrl) throw new Error('Use an ignored .dev.vars connector URL to seed the smoke product.');
+  const url = new URL(sharedUrl);
+  if (database === 'enterprise') url.pathname = '/stockroom_enterprise';
+  const db = new pg.Client({ connectionString: url.toString() });
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
+    await db.query(`INSERT INTO categories (org_id, category_id, name) VALUES ($1,'cold-chain','Cold Chain') ON CONFLICT DO NOTHING`, [orgId]);
+    for (const [id, name, description] of [
+      ['vaccine-fridge', 'Vaccine Cold Chain Fridge', 'Refrigerated cold storage cabinet for vaccines, medicine and temperature sensitive stock'],
+      ['thermal-box', 'Thermal Shipping Box', 'Insulated shipping box for transporting temperature sensitive goods'],
+      ['cold-gel-pack', 'Cold Gel Pack', 'Reusable gel pack that keeps shipment boxes cold in transit'],
+    ]) await db.query(`INSERT INTO products (org_id, product_id, category_id, name, catalog_price, description)
+      VALUES ($1,$2,'cold-chain',$3,2500,$4) ON CONFLICT DO NOTHING`, [orgId, id, name, description]);
+    await db.query('COMMIT');
+  } catch (error) { await db.query('ROLLBACK'); throw error; } finally { await db.end(); }
+}
+async function loadPolicy(token, company) {
+  const policy = JSON.parse(await readFile(new URL(`../policies/${company}.json`, import.meta.url), 'utf8'));
+  for (const document of policy.documents) await tool(token, 'add_policy_document', { ...document, confirm: true });
+}
+await loadPolicy(shared.token, 'shared');
+await loadPolicy(enterprise.token, 'enterprise');
+await seedProduct(shared.orgId, 'shared');
+await seedProduct(enterprise.orgId, 'enterprise');
+await tool(shared.token, 'index_product_descriptions', { limit: 32 });
+await tool(enterprise.token, 'index_product_descriptions', { limit: 32 });
+const sharedProducts = await tool(shared.token, 'find_products', { question: 'Something for keeping vaccines cold' });
+const enterpriseProducts = await tool(enterprise.token, 'find_products', { question: 'Something for keeping vaccines cold' });
+assert.ok(sharedProducts.products.some((product) => product.productId === 'vaccine-fridge'));
+assert.ok(enterpriseProducts.products.some((product) => product.productId === 'vaccine-fridge'));
+for (const code of ['vaccine-fridge', 'thermal-box', 'cold-gel-pack']) {
+  const found = await tool(shared.token, 'find_products', { question: `Find product code ${code}` });
+  assert.equal(found.products[0]?.productId, code);
+  assert.equal(found.products[0]?.matchType, 'code');
+}
+await evaluate({ shared: shared.token, enterprise: enterprise.token });
+console.log('Real-model retrieval and product search passed for both companies.');

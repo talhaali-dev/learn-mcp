@@ -1,0 +1,46 @@
+{
+  "name": "learn-mcp-step-12",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "PUBLIC_URL": "https://learn-mcp-step-12.growwithtalhaofficial.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-11-auth",
+      "database_id": "ea57f4cd-2715-44d4-af2a-f647085aa933",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "a96b8eaf3eb8462abc0b124b4e4568ff"
+    },
+    {
+      "binding": "ENTERPRISE_HYPERDRIVE",
+      "id": "00d192c8308345aaaff5f88d14f8ba0d"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "091b1f7a756843f2a90282bfb48b354e"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "queues": {
+    "producers": [{ "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-12-order-imports" }],
+    "consumers": [
+      { "queue": "learn-mcp-step-12-order-imports", "max_batch_size": 10, "max_batch_timeout": 5,
+        "max_retries": 3, "dead_letter_queue": "learn-mcp-step-12-order-imports-dlq" },
+      { "queue": "learn-mcp-step-12-order-imports-dlq", "max_batch_size": 10, "max_batch_timeout": 5,
+        "max_retries": 3 }
+    ]
+  },
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }]
+}
