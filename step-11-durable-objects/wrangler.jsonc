@@ -1,0 +1,33 @@
+{
+  "name": "learn-mcp-step-11",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "PUBLIC_URL": "https://learn-mcp-step-11.growwithtalhaofficial.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-11-auth",
+      "database_id": "ea57f4cd-2715-44d4-af2a-f647085aa933",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "1a51977e07824b92ac85f99ea2636902"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "091b1f7a756843f2a90282bfb48b354e"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }]
+}
