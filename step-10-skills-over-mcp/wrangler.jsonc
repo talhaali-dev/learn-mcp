@@ -1,0 +1,35 @@
+{
+  "name": "learn-mcp-step-10",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "PUBLIC_URL": "https://learn-mcp-step-10.growwithtalhaofficial.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-10-auth",
+      "database_id": "a4a34747-0e5b-4823-90e3-d051f05c2df6",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "162457ffb95d4b53b3371388e7c9fd18"
+    },
+    {
+      "binding": "ENTERPRISE_HYPERDRIVE",
+      "id": "23546fd824b3419fbd8f16ba712cedd4"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "88a07e9b119f48828b2065bb86be8257"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  }
+}

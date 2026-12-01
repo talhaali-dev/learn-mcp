@@ -1,0 +1,51 @@
+{
+  "name": "learn-mcp-step-10",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:widgets && npm run build:skills && node db/run-dev.mjs",
+    "test": "npm run build:widgets && npm run build:skills && node db/run-tests.mjs",
+    "deploy": "npm run build:widgets && npm run build:skills && wrangler deploy",
+    "typecheck": "npm run build:widgets && npm run build:skills && wrangler types && tsc",
+    "migrate": "node db/migrate.mjs",
+    "verify:rls": "node db/verify-rls.mjs",
+    "smoke:tools": "node db/smoke-tools.mjs",
+    "smoke:widgets": "node db/smoke-live.mjs --widgets-only",
+    "seed": "node db/seed.mjs",
+    "seed:review-demo": "node db/seed-review-demo.mjs",
+    "check:review-demo": "node db/check-review-demo.mjs",
+    "check:seed": "node db/check-seed.mjs",
+    "migrate:all": "node db/migrate-all.mjs",
+    "verify:tenancy": "node db/verify-tenancy.mjs",
+    "embed": "node db/embed.mjs",
+    "eval:retrieval": "node evals/run.mjs",
+    "eval:retrieval:real": "node evals/remote.mjs",
+    "test:tenancy": "node db/verify-tenancy.mjs",
+    "build:widgets": "node scripts/build-widgets.mjs",
+    "build:skills": "node scripts/build-skills.mjs"
+  },
+  "dependencies": {
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.16.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "@types/node": "26.0.0",
+    "@types/pg": "8.15.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
+  }
+}
