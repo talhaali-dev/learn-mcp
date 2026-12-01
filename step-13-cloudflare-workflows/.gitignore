@@ -1,0 +1,5 @@
+worker-configuration.d.ts
+.neon
+
+# Generated self-contained widget HTML module
+src/generated/
