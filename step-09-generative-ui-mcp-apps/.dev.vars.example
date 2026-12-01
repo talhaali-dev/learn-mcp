@@ -1,0 +1,4 @@
+BETTER_AUTH_SECRET=replace-with-a-random-secret-of-at-least-32-characters
+PUBLIC_URL=http://localhost:8787
+NEON_URL=postgresql://user:password@host.neon.tech/neondb?sslmode=require
+# Enterprise Hyperdrive uses its own binding and Neon database; configure in wrangler.jsonc.
