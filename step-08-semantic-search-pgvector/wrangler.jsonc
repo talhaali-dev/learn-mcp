@@ -1,0 +1,35 @@
+{
+  "name": "learn-mcp-step-08",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "PUBLIC_URL": "https://learn-mcp-step-08.growwithtalhaofficial.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-08-auth",
+      "database_id": "457e3a6f-5bb0-4b0e-b4cc-ad0b201d56cb",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "14a6801004e142aa911282d2d5acf740"
+    },
+    {
+      "binding": "ENTERPRISE_HYPERDRIVE",
+      "id": "e36dbb172a7942738f52dc6bb7db1aa0"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "986c5ef64ee74971bac722dcec000cbc"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  }
+}
