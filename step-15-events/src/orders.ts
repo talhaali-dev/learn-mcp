@@ -76,8 +76,8 @@ export async function createOrder(db: Db, orgId: string, input: z.infer<typeof c
   const customer = await db.query<{ name: string }>('SELECT name FROM customers WHERE org_id = $1 AND customer_id = $2', [orgId, input.customerId]);
   if (!customer.rowCount) throw new Error('Customer or product was not found.');
   const orderId = retryOrderId ?? `ORD-${crypto.randomUUID()}`;
-  // Serialize writes for one company/month so two orders cannot both miss the threshold crossing.
-  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${orgId}:${input.orderedAt.slice(0, 7)}`]);
+  // Serialize event-producing writes per company so sequence order matches commit order and threshold crossings are not missed.
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${orgId}:events`]);
   await db.query('INSERT INTO orders (org_id, order_id, customer_id, ordered_at) VALUES ($1, $2, $3, $4)',
     [orgId, orderId, input.customerId, input.orderedAt]);
   let total = 0;
