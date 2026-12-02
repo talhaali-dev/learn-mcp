@@ -1,0 +1,41 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import { app, connect, errorText } from './bridge';
+import './style.css';
+
+type Item = { productId: string; quantity: number };
+function OrderForm() {
+  const [customerId, setCustomerId] = useState('');
+  const [orderedAt, setOrderedAt] = useState(new Date().toISOString().slice(0, 10));
+  const [items, setItems] = useState<Item[]>([{ productId: '', quantity: 1 }]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  useEffect(() => connect((_value, message) => { if (message) setError(message); }), []);
+  function update(index: number, change: Partial<Item>) { setItems((current) => current.map((item, i) => i === index ? { ...item, ...change } : item)); }
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setSuccess('');
+    try {
+      const result = await app.callServerTool({ name: 'create_order', arguments: {
+        customerId: customerId.trim(), orderedAt, items: items.map((item) => ({ productId: item.productId.trim(), quantity: item.quantity })),
+      } });
+      const message = result.content?.find((part) => part.type === 'text');
+      if (result.isError) throw new Error(message?.type === 'text' ? message.text : 'Could not create the order.');
+      setSuccess(message?.type === 'text' ? message.text : 'Order created.');
+    } catch (cause) { setError(errorText(cause)); }
+    finally { setBusy(false); }
+  }
+  return <main><h1>Create order</h1><p>Use an existing customer ID and catalog product IDs.</p>
+    <form onSubmit={submit}><div className="row"><label className="field">Customer ID<input required maxLength={100} value={customerId} onChange={(e) => setCustomerId(e.target.value)} /></label>
+      <label className="field">Order date<input required type="date" value={orderedAt} onChange={(e) => setOrderedAt(e.target.value)} /></label></div>
+      <h2>Items</h2>{items.map((item, index) => <div className="row" key={index}>
+        <label className="field">Product ID<input required maxLength={100} value={item.productId} onChange={(e) => update(index, { productId: e.target.value })} /></label>
+        <label className="field">Quantity<input required type="number" min={1} max={10000} step={1} value={item.quantity} onChange={(e) => update(index, { quantity: Number(e.target.value) })} /></label>
+        {items.length > 1 && <button type="button" onClick={() => setItems((current) => current.filter((_, i) => i !== index))}>Remove</button>}
+      </div>)}
+      {items.length < 50 && <p><button type="button" onClick={() => setItems((current) => [...current, { productId: '', quantity: 1 }])}>Add item</button></p>}
+      <button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create order'}</button>
+    </form>{error && <p role="alert" className="error">{error}</p>}{success && <p role="status" className="notice">{success}</p>}
+  </main>;
+}
+createRoot(document.getElementById('root')!).render(<OrderForm />);
