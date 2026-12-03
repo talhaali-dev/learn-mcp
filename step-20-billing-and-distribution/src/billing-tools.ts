@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { beginCheckout, BillingInputError, checkoutAvailable, checkoutRoleMessage, meterCompany, paidPlan, quotaMessage } from './billing';
 import { billingHtml } from './generated/widgets';
 import { confirmationCodec, failure, requestCapabilities, requireConfirmation } from './security';
+import { toolOAuthMetadata } from './security-http';
 import { isAdmin, type TenantContext } from './tenant';
 
 export function registerBilling(server: McpServer, env: Env, actor: TenantContext) {
@@ -16,7 +17,7 @@ export function registerBilling(server: McpServer, env: Env, actor: TenantContex
     description: 'Show the signed-in company’s plan, remaining monthly usage and upgrade options. Available after the monthly limit is reached.',
     inputSchema: z.strictObject({}),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    _meta: { ui: { resourceUri: uri } },
+    _meta: { ...toolOAuthMetadata('get_my_plan'), ui: { resourceUri: uri } },
   }, async () => {
     try {
       const status = await meterCompany(env, actor, 0);
@@ -30,7 +31,7 @@ export function registerBilling(server: McpServer, env: Env, actor: TenantContex
     description: 'Open the payment provider from an explicit click in the Stockroom billing widget.',
     inputSchema: z.strictObject({ plan: paidPlan }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
-    _meta: { ui: { visibility: ['app'] } },
+    _meta: { ...toolOAuthMetadata('get_billing_link'), ui: { visibility: ['app'] } },
   }, async ({ plan }) => {
     try {
       const url = await beginCheckout(env, actor, plan);
@@ -44,7 +45,7 @@ export function registerBilling(server: McpServer, env: Env, actor: TenantContex
     description: 'When a company owner or admin explicitly asks to upgrade, open Stripe test Checkout for Pro or Team or open the existing customer’s billing portal. Never ask for card details. The plan changes only after a Stripe webhook.',
     inputSchema: z.strictObject({ plan: paidPlan }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
-    _meta: { ui: { visibility: ['model', 'app'] } },
+    _meta: { ...toolOAuthMetadata('begin_plan_upgrade'), ui: { visibility: ['model', 'app'] } },
   }, async ({ plan }, ctx) => {
     if (!isAdmin(actor)) return failure(checkoutRoleMessage);
     const secret = env.CONFIRMATION_SECRET;

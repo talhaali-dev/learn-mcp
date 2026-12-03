@@ -161,6 +161,12 @@ it('exposes sales tools and rechecks admin membership', async () => {
   expect(names).toContain('get_sales_summary');
   expect(names).toContain('create_order');
   expect(names).toContain('show_order_form');
+  expect(list.result.tools.find(({ name }) => name === 'get_my_plan')?._meta)
+    .toMatchObject({ securitySchemes: [{ type: 'oauth2', scopes: ['mcp:sales:read'] }] });
+  for (const name of ['begin_plan_upgrade', 'get_billing_link']) {
+    expect(list.result.tools.find((entry) => entry.name === name)?._meta)
+      .toMatchObject({ securitySchemes: [{ type: 'oauth2', scopes: ['mcp:sales:read', 'mcp:sales:write', 'mcp:sales:admin'] }] });
+  }
   expect(names).toContain('get_company_playbook');
   expect(names).toContain('update_company_playbook');
   for (const [name, uri] of [['list_orders', 'ui://stockroom/orders'], ['get_sales_summary', 'ui://stockroom/sales'], ['show_order_form', 'ui://stockroom/order-form'],
@@ -400,4 +406,18 @@ it('opens Stripe through URL elicitation and gives clients without it an upgrade
   expect((await opened.json() as { result: unknown }).result).toMatchObject({ resultType: 'complete' });
   expect(checkoutFixture).toHaveBeenCalledTimes(1);
   expect((await tool(owner.token, 'begin_plan_upgrade', { plan: 'pro' })).result.structuredContent).toEqual({ url });
+});
+
+it('requests the complete billing scope upgrade without calling Stripe on a read-only grant', async () => {
+  checkoutFixture.mockClear();
+  const owner = await connectedUser('ReadOnlyBillingOwner', 'mcp:sales:read');
+  expect((await tool(owner.token, 'get_my_plan', {})).result.isError).toBeFalsy();
+  for (const name of ['begin_plan_upgrade', 'get_billing_link']) {
+    const response = await toolResponse(owner.token, name, { plan: 'pro' });
+    expect(response.status).toBe(403);
+    const challenge = response.headers.get('www-authenticate');
+    expect(challenge).toContain('error="insufficient_scope"');
+    expect(challenge).toContain('scope="mcp:sales:read mcp:sales:write mcp:sales:admin"');
+  }
+  expect(checkoutFixture).not.toHaveBeenCalled();
 });

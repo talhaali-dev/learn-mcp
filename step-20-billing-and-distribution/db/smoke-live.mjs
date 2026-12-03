@@ -201,6 +201,14 @@ if (process.argv.includes('--widgets-only')) {
     return (await response.json()).result;
   }
   const list = await mcp('tools/list', {});
+  for (const [toolName, scopes] of [
+    ['get_my_plan', ['mcp:sales:read']],
+    ['begin_plan_upgrade', ['mcp:sales:read', 'mcp:sales:write', 'mcp:sales:admin']],
+    ['get_billing_link', ['mcp:sales:read', 'mcp:sales:write', 'mcp:sales:admin']],
+  ]) {
+    assert.deepEqual(list.tools.find(({ name }) => name === toolName)?._meta?.securitySchemes,
+      [{ type: 'oauth2', scopes }]);
+  }
   for (const [name, uri] of [
     ['list_orders', 'ui://stockroom/orders'],
     ['get_sales_summary', 'ui://stockroom/sales'],
