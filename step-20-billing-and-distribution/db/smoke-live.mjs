@@ -235,6 +235,24 @@ if (process.argv.includes('--widgets-only')) {
   const billing = await tool(shared.token, 'get_my_plan');
   assert.equal(billing.plan, 'free');
   assert.ok(billing.used > 0 && billing.remaining === billing.limit - billing.used);
+  if (process.argv.includes('--stripe-checkout')) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    assert.ok(/^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(key ?? ''), 'A Stripe sandbox key is required for the checkout check.');
+    assert.equal(billing.canUpgrade, true);
+    const checkout = await tool(shared.token, 'begin_plan_upgrade', { plan: 'pro' });
+    const url = URL.parse(checkout?.url);
+    assert.ok(url && url.origin === 'https://checkout.stripe.com' && !url.username && !url.password,
+      'Checkout must return a Stripe-hosted HTTPS link.');
+    const sessionId = url.pathname.split('/').at(-1);
+    assert.ok(/^cs_test_[a-zA-Z0-9]+$/.test(sessionId ?? ''), 'Checkout must return a sandbox session.');
+    // This session belongs to the disposable smoke account. Close it without paying.
+    const expired = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}/expire`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+      headers: { authorization: `Bearer ${key}`, 'Stripe-Version': '2026-11-18.endive' },
+    });
+    assert.equal(expired.status, 200, 'Could not expire the sandbox smoke checkout.');
+    console.log('The deployed MCP billing tool opened a Stripe sandbox checkout. The test session was expired without payment.');
+  }
   console.log('Live Step 20 widget tools and HTML resources passed.');
   process.exit(0);
 }

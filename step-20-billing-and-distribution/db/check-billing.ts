@@ -35,6 +35,8 @@ globalThis.fetch = async (input, options) => {
     checkoutPosts++;
     const fields = new URLSearchParams(String(options.body));
     assert.equal(fields.get('line_items[0][price]'), bindings.STRIPE_PRO_PRICE);
+    assert.equal(fields.get('allowed_payment_method_types[0]'), 'card');
+    assert.equal(fields.has('payment_method_types[0]'), false);
     return Response.json({ id: ids.session, livemode: false, url: 'https://checkout.stripe.com/c/pay/' + ids.session });
   }
   reads++;

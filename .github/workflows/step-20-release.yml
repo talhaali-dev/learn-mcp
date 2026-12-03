@@ -84,7 +84,9 @@ jobs:
         run: node scripts/check-release.mjs staging
       - name: Verify the authenticated dashboard and billing widgets
         run: |
-          PUBLIC_URL="$(node --input-type=module -e 'import { readFileSync } from "node:fs"; console.log(JSON.parse(readFileSync("wrangler.jsonc")).env.staging.vars.PUBLIC_URL)')" npm run smoke:widgets
+          PUBLIC_URL="$(node --input-type=module -e 'import { readFileSync } from "node:fs"; console.log(JSON.parse(readFileSync("wrangler.jsonc")).env.staging.vars.PUBLIC_URL)')" npm run smoke:widgets -- --stripe-checkout
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STEP20_STRIPE_SECRET_KEY }}
       - name: Verify Stripe webhook signatures
         run: node scripts/check-stripe-webhook.mjs staging
         env:
