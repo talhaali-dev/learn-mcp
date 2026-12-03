@@ -30,6 +30,18 @@ const extensions = new Map<string, Access>([
   ['tasks/get', 'read'], ['tasks/update', 'write'], ['tasks/cancel', 'write'],
   ['events/list', 'read'], ['events/poll', 'read'],
 ]);
+function requiredScopes(access: Access | undefined) {
+  return [SALES_SCOPE,
+    ...(access === 'write' || access === 'admin' ? [WRITE_SCOPE] : []),
+    ...(access === 'admin' || access === 'admin-read' ? [ADMIN_SCOPE] : [])];
+}
+
+export function toolOAuthMetadata(name: string) {
+  const access = tools.get(name);
+  if (!access) throw new Error('Unknown tool authorization policy.');
+  return { securitySchemes: [{ type: 'oauth2', scopes: requiredScopes(access) }] };
+}
+
 const maxBytes = 256 * 1024;
 const outcomeSchema = z.object({ error: z.unknown().optional(), result: z.looseObject({
   isError: z.boolean().optional(),
@@ -96,13 +108,13 @@ export async function handleProtectedRpc(
       }
       const admin = access === 'admin' || access === 'admin-read';
       const write = access === 'write' || access === 'admin';
-      const required = [SALES_SCOPE, ...(write ? [WRITE_SCOPE] : []), ...(admin ? [ADMIN_SCOPE] : [])];
+      const required = requiredScopes(access);
 
       if (access && required.some((scope) => !granted.includes(scope))) {
         outcome = 'insufficient-scope';
         errorType = 'authorization';
         return reject(rpc.id, 403, -32003, 'Additional OAuth scopes are required for this operation.', {
-          'www-authenticate': `Bearer error="insufficient_scope", scope="${required.join(' ')}", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+          'www-authenticate': `Bearer error="insufficient_scope", error_description="Additional OAuth scopes are required for this operation", scope="${required.join(' ')}", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
         });
       }
       if ((admin && !isAdmin(actor)) || (write && !canWriteSales(actor))) {
