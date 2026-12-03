@@ -15,8 +15,12 @@ async function run() {
     if (error.code !== 'ENOENT') throw new Error('Could not load the development settings.');
   }
   const { ANTHROPIC_API_KEY, ANTHROPIC_MODEL, EVAL_MCP_URL, EVAL_MCP_TOKEN, EVAL_REPORT_ID, EVAL_IMPORT_ID } = process.env;
-  if (!ANTHROPIC_API_KEY || !ANTHROPIC_MODEL || !EVAL_MCP_URL || !EVAL_MCP_TOKEN)
-    throw new Error('Set ANTHROPIC_API_KEY, ANTHROPIC_MODEL, EVAL_MCP_URL, and EVAL_MCP_TOKEN for the staging run.');
+  if (!ANTHROPIC_API_KEY) {
+    console.log('Skipping Claude API evals because ANTHROPIC_API_KEY is not set.');
+    return;
+  }
+  if (!ANTHROPIC_MODEL || !EVAL_MCP_URL || !EVAL_MCP_TOKEN)
+    throw new Error('Set ANTHROPIC_MODEL, EVAL_MCP_URL, and EVAL_MCP_TOKEN for the staging run.');
 
   const endpoint = URL.parse(EVAL_MCP_URL);
   if (!endpoint || endpoint.protocol !== 'https:' || endpoint.pathname !== '/mcp'
