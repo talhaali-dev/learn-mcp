@@ -1,0 +1,19 @@
+BETTER_AUTH_SECRET=replace-with-a-random-secret-of-at-least-32-characters
+CONFIRMATION_SECRET=replace-with-a-separate-random-secret-of-at-least-32-characters
+PUBLIC_URL=http://localhost:8787
+NEON_URL=postgresql://user:password@host.neon.tech/neondb?sslmode=require
+ENTERPRISE_NEON_URL=postgresql://user:password@host.neon.tech/stockroom_enterprise?sslmode=require
+# Hosted environments use two separate Hyperdrive bindings for their business databases.
+# Configure these locally for paid staging evals only.
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+EVAL_MCP_URL=
+EVAL_MCP_TOKEN=
+EVAL_REPORT_ID=
+EVAL_IMPORT_ID=
+
+# Use Stripe test mode only. Run npm run stripe:products to create the monthly prices.
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRO_PRICE=
+STRIPE_TEAM_PRICE=
