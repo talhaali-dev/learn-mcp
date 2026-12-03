@@ -30,7 +30,7 @@ Worker invocation logging is disabled, and query string redaction is enabled for
 
 ## Run the selection evals
 
-The 30 cases in [selection.json](evals/selection.json) exercise everyday sales requests with expected first tools, arguments and widget URIs. Run `npm run evals -- --check` for free fixture validation. For the paid run, use a disposable staging company and a read-only OAuth token for its Step 18 `/mcp` endpoint. Configure the following local values, then run `npm run evals`.
+The 30 cases in [selection.json](evals/selection.json) exercise everyday sales requests with expected first tools, arguments and widget URIs. Run `npm run evals -- --check` for free fixture validation. For the paid run, use a disposable staging company and a read-only OAuth token for its Step 18 `/mcp` endpoint. Configure the following local values, then run `npm run evals`. When `ANTHROPIC_API_KEY` is unset, the command prints a skip message and exits successfully without any network call; the other values are required once the key is present.
 
 | Value | Use |
 | --- | --- |
