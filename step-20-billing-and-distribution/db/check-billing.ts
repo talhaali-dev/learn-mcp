@@ -31,6 +31,8 @@ let reads = 0;
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
   assert.equal(url.origin, 'https://api.stripe.com');
+  // Cloudflare Workers throw on redirect: 'error', so Stripe calls must use 'manual'.
+  assert.equal(options?.redirect, 'manual');
   if (url.pathname === '/v1/checkout/sessions' && options?.method === 'POST') {
     checkoutPosts++;
     const fields = new URLSearchParams(String(options.body));

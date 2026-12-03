@@ -87,7 +87,8 @@ async function stripe<T>(env: Env, path: string, schema: z.ZodType<T>, body?: UR
       ...(idempotency ? { 'Idempotency-Key': idempotency } : {}),
     },
     body,
-    redirect: 'error',
+    // Workers reject redirect: 'error'. Manual keeps credentials from following redirects; non-2xx is rejected below.
+    redirect: 'manual',
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new Error('Stripe request failed.');
