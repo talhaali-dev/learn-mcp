@@ -1,0 +1,59 @@
+name: Step 17 tests and evals
+
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval:retrieval
+      - run: node --test evals/selection-check.mjs
+
+  staging-evals:
+    needs: test
+    if: ${{ vars.STEP17_RUN_STAGING_EVALS == 'true' && (github.event_name == 'release' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    environment: step-17-staging
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          EVAL_MCP_URL: ${{ vars.EVAL_MCP_URL }}
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+          EVAL_REPORT_ID: ${{ vars.EVAL_REPORT_ID }}
+          EVAL_IMPORT_ID: ${{ vars.EVAL_IMPORT_ID }}
+      - name: Upload automated eval results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-17-claude-api-evals
+          path: step-17-testing-and-observability/evals/automated-results.md
+          if-no-files-found: ignore

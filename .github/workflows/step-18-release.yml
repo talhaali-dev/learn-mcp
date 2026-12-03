@@ -1,0 +1,131 @@
+name: Step 18 tests and release
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_to_production:
+        description: Request production approval after staging gates pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: step-18-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:release
+      - run: npm run eval:retrieval
+      - run: node --test evals/selection-check.mjs
+
+  staging:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: step-18-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Verify row-level security against staging
+        run: |
+          : "${NEON_URL:?Missing staging connector URL}"
+          : "${ENTERPRISE_NEON_URL:?Missing staging enterprise connector URL}"
+          npm run test:tenancy
+        env:
+          NEON_URL: ${{ secrets.NEON_URL }}
+          ENTERPRISE_NEON_URL: ${{ secrets.ENTERPRISE_NEON_URL }}
+      - name: Deploy staging
+        run: npm run deploy:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          STEP18_BINDINGS_JSON: ${{ vars.STEP18_BINDINGS_JSON }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CONFIRMATION_SECRET: ${{ secrets.CONFIRMATION_SECRET }}
+      - name: Verify staging OAuth and MCP discovery
+        run: node scripts/check-release.mjs staging
+      - name: Verify cross-company isolation through staging MCP
+        run: node scripts/check-staging-tenancy.mjs
+        env:
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+          EVAL_OTHER_MCP_TOKEN: ${{ secrets.EVAL_OTHER_MCP_TOKEN }}
+          EVAL_REPORT_ID: ${{ vars.EVAL_REPORT_ID }}
+          EVAL_IMPORT_ID: ${{ vars.EVAL_IMPORT_ID }}
+      - name: Run Claude API selection evals against staging
+        id: claude_evals
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "Skipping paid Claude API evals because ANTHROPIC_API_KEY is unset."
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          EVAL_MCP_URL="$(node --input-type=module -e 'import { readFileSync } from "node:fs"; console.log(JSON.parse(readFileSync("wrangler.jsonc")).env.staging.vars.PUBLIC_URL + "/mcp")')" npm run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+          EVAL_REPORT_ID: ${{ vars.EVAL_REPORT_ID }}
+          EVAL_IMPORT_ID: ${{ vars.EVAL_IMPORT_ID }}
+      - name: Upload staging eval results
+        if: always() && steps.claude_evals.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-18-claude-api-evals
+          path: step-18-deploy-and-test/evals/automated-results.md
+          if-no-files-found: ignore
+
+  production:
+    needs: staging
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_to_production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: step-18-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Verify the approved commit is still the head of main
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Deploy production
+        run: npm run deploy:production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          STEP18_BINDINGS_JSON: ${{ vars.STEP18_BINDINGS_JSON }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CONFIRMATION_SECRET: ${{ secrets.CONFIRMATION_SECRET }}
+      - name: Verify production OAuth and MCP discovery
+        run: node scripts/check-release.mjs production

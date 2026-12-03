@@ -1,0 +1,8 @@
+{
+  "company": "enterprise",
+  "documents": [
+    {"documentId":"discounts","title":"Enterprise Sales Discounts","content":"1. New customers may receive a discount of up to 8 percent on their first order with director approval.\n2. Existing customers may receive up to 6 percent off orders above 10000 dollars with director approval.\n3. Promotional offers cannot be combined or stacked with account discounts."},
+    {"documentId":"returns","title":"Enterprise Returns Policy","content":"1. Unopened products may be returned within 14 days with the original invoice.\n2. Opened products may be returned only when defective and reported within 3 days.\n3. Cold storage products must stay refrigerated during any approved return shipment."},
+    {"documentId":"credit","title":"Enterprise Credit Terms","content":"1. Approved accounts have net 45 day payment terms from the invoice date.\n2. Orders above 25000 dollars require a credit review before release.\n3. Overdue invoices pause new orders until payment is received."}
+  ]
+}

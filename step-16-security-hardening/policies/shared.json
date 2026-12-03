@@ -1,0 +1,8 @@
+{
+  "company": "shared",
+  "documents": [
+    {"documentId":"discounts","title":"Shared Sales Discounts","content":"1. New customers may receive a discount of up to 15 percent on their first order with manager approval.\n2. Existing customers may receive up to 10 percent off orders above 5000 dollars with manager approval.\n3. Promotional offers cannot be combined or stacked with account discounts."},
+    {"documentId":"returns","title":"Shared Returns Policy","content":"1. Unopened products may be returned within 30 days with the original invoice.\n2. Opened products may be returned only when defective and reported within 7 days.\n3. Cold storage products must stay refrigerated during any approved return shipment."},
+    {"documentId":"credit","title":"Shared Credit Terms","content":"1. Approved accounts have net 30 day payment terms from the invoice date.\n2. Orders above 10000 dollars require a credit review before release.\n3. Overdue invoices pause new orders until payment is received."}
+  ]
+}

@@ -1,0 +1,6 @@
+BETTER_AUTH_SECRET=replace-with-a-random-secret-of-at-least-32-characters
+CONFIRMATION_SECRET=replace-with-a-separate-random-secret-of-at-least-32-characters
+PUBLIC_URL=http://localhost:8787
+NEON_URL=postgresql://user:password@host.neon.tech/neondb?sslmode=require
+ENTERPRISE_NEON_URL=postgresql://user:password@host.neon.tech/stockroom_enterprise?sslmode=require
+# A deployed Worker uses the shared Hyperdrive binding and an enterprise connector secret.
