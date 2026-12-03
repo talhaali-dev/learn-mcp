@@ -1,0 +1,14 @@
+[
+  {"company":"shared","question":"What first order discount can a new customer receive?","documentId":"discounts","line":1},
+  {"company":"shared","question":"Can promotional offers be stacked with account discounts?","documentId":"discounts","line":3},
+  {"company":"shared","question":"How long may unopened products be returned with an invoice?","documentId":"returns","line":1},
+  {"company":"shared","question":"Can opened defective products be returned?","documentId":"returns","line":2},
+  {"company":"shared","question":"What are the payment terms for approved accounts?","documentId":"credit","line":1},
+  {"company":"shared","question":"May employees bring pets to the warehouse?","abstain":true},
+  {"company":"enterprise","question":"What first order discount can a new customer receive?","documentId":"discounts","line":1},
+  {"company":"enterprise","question":"Can promotional offers be stacked with account discounts?","documentId":"discounts","line":3},
+  {"company":"enterprise","question":"How long may unopened products be returned with an invoice?","documentId":"returns","line":1},
+  {"company":"enterprise","question":"Can opened defective products be returned?","documentId":"returns","line":2},
+  {"company":"enterprise","question":"What are the payment terms for approved accounts?","documentId":"credit","line":1},
+  {"company":"enterprise","question":"May employees bring pets to the warehouse?","abstain":true}
+]

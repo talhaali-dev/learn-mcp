@@ -1,0 +1,36 @@
+{
+  "name": "learn-mcp-step-19",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-03",
+  "vars": {
+    "PUBLIC_URL": "http://localhost:8787",
+    "BETTER_AUTH_SECRET": "local-test-oauth-key-for-fixtures-only",
+    "CONFIRMATION_SECRET": "local-test-confirmation-key-for-fixtures-only"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-19-auth",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "replace-with-step-19-shared-hyperdrive-id"
+    },
+    {
+      "binding": "ENTERPRISE_HYPERDRIVE",
+      "id": "replace-with-step-19-enterprise-hyperdrive-id"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "replace-with-step-19-settings-kv-id"
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }]
+}
