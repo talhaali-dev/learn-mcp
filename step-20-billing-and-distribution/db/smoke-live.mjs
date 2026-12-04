@@ -191,12 +191,12 @@ await tool(shared.token, 'list_orders', { limit: 1 });
 console.log('Shared token: company and sales tools passed.');
 
 if (process.argv.includes('--widgets-only')) {
-  async function mcp(method, params, name) {
+  async function mcp(method, params, name, metadata = clientMeta) {
     const response = await fetch(`${base}/mcp`, { method: 'POST', headers: {
       authorization: `Bearer ${shared.token}`, 'content-type': 'application/json',
       accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28',
       'Mcp-Method': method, ...(name ? { 'Mcp-Name': name } : {}),
-    }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: clientMeta } }) });
+    }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: metadata } }) });
     assert.equal(response.status, 200, `${method}: ${await response.clone().text()}`);
     return (await response.json()).result;
   }
@@ -239,19 +239,33 @@ if (process.argv.includes('--widgets-only')) {
     const key = process.env.STRIPE_SECRET_KEY;
     assert.ok(/^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(key ?? ''), 'A Stripe sandbox key is required for the checkout check.');
     assert.equal(billing.canUpgrade, true);
-    const checkout = await tool(shared.token, 'begin_plan_upgrade', { plan: 'pro' });
-    const url = URL.parse(checkout?.url);
+    const name = 'begin_plan_upgrade';
+    const metadata = { ...clientMeta, 'io.modelcontextprotocol/clientCapabilities': { elicitation: { url: {} } } };
+    const checkout = await mcp('tools/call', { name, arguments: { plan: 'pro' } }, name, metadata);
+    const url = URL.parse(checkout?.structuredContent?.url);
     assert.ok(url && url.origin === 'https://checkout.stripe.com' && !url.username && !url.password,
       'Checkout must return a Stripe-hosted HTTPS link.');
     const sessionId = url.pathname.split('/').at(-1);
     assert.ok(/^cs_test_[a-zA-Z0-9]+$/.test(sessionId ?? ''), 'Checkout must return a sandbox session.');
-    // This session belongs to the disposable smoke account. Close it without paying.
-    const expired = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}/expire`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-      headers: { authorization: `Bearer ${key}`, 'Stripe-Version': '2026-11-18.endive' },
-    });
-    assert.equal(expired.status, 200, 'Could not expire the sandbox smoke checkout.');
-    console.log('The deployed MCP billing tool opened a Stripe sandbox checkout. The test session was expired without payment.');
+    try {
+      assert.equal(checkout.resultType, 'complete');
+      const args = { plan: 'pro', delivery: 'url_prompt' };
+      const prompt = await mcp('tools/call', { name, arguments: args }, name, metadata);
+      assert.equal(prompt?.resultType, 'input_required');
+      assert.equal(prompt.inputRequests?.checkout?.params?.mode, 'url');
+      assert.ok(prompt.inputRequests?.checkout?.params?.url === url.href, 'The URL prompt must reuse the sandbox checkout.');
+      const fallback = await mcp('tools/call', { name, arguments: args }, name);
+      assert.equal(fallback?.resultType, 'complete');
+      assert.ok(fallback.structuredContent?.url === url.href, 'A client without URL elicitation must get the same checkout link.');
+    } finally {
+      // This session belongs to the disposable smoke account. Close it without paying.
+      const expired = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}/expire`, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+        headers: { authorization: `Bearer ${key}`, 'Stripe-Version': '2026-11-18.endive' },
+      });
+      assert.equal(expired.status, 200, 'Could not expire the sandbox smoke checkout.');
+    }
+    console.log('The billing tool returned a direct link and an explicit URL prompt for the same Stripe sandbox checkout. The test session was expired without payment.');
   }
   console.log('Live Step 20 widget tools and HTML resources passed.');
   process.exit(0);

@@ -392,20 +392,26 @@ it('meters the company, keeps plan recovery available, and quotes report cost be
   expect((await tool(actor.token, 'begin_plan_upgrade', { plan: 'pro' })).result.isError).toBe(true);
 });
 
-it('opens Stripe through URL elicitation and gives clients without it an upgrade link', async () => {
+it('returns a Stripe link by default and opens URL elicitation on request', async () => {
+  checkoutFixture.mockClear();
   const owner = await connectedUser('StripeOwner');
   const caps = { elicitation: { url: {} } };
-  const preview = await toolResponse(owner.token, 'begin_plan_upgrade', { plan: 'pro' }, caps);
-  const wire = await preview.json() as { result: { requestState: string } };
   const url = 'https://checkout.stripe.com/c/pay/cs_test_fixture';
+  const direct = await toolResponse(owner.token, 'begin_plan_upgrade', { plan: 'pro' }, caps);
+  expect((await direct.json() as { result: unknown }).result).toMatchObject({
+    resultType: 'complete', structuredContent: { url },
+  });
+  const args = { plan: 'pro', delivery: 'url_prompt' };
+  const preview = await toolResponse(owner.token, 'begin_plan_upgrade', args, caps);
+  const wire = await preview.json() as { result: { requestState: string } };
   expect(wire.result).toMatchObject({ resultType: 'input_required',
     inputRequests: { checkout: { params: { mode: 'url', url } } } });
   expect(wire.result.requestState).toBeTruthy();
-  const opened = await toolResponse(owner.token, 'begin_plan_upgrade', { plan: 'pro' }, caps,
+  const opened = await toolResponse(owner.token, 'begin_plan_upgrade', args, caps,
     { requestState: wire.result.requestState, inputResponses: { checkout: { action: 'accept' } } });
   expect((await opened.json() as { result: unknown }).result).toMatchObject({ resultType: 'complete' });
-  expect(checkoutFixture).toHaveBeenCalledTimes(1);
-  expect((await tool(owner.token, 'begin_plan_upgrade', { plan: 'pro' })).result.structuredContent).toEqual({ url });
+  expect(checkoutFixture).toHaveBeenCalledTimes(2);
+  expect((await tool(owner.token, 'begin_plan_upgrade', args)).result.structuredContent).toEqual({ url });
 });
 
 it('requests the complete billing scope upgrade without calling Stripe on a read-only grant', async () => {
