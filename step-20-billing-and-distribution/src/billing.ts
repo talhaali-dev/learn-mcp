@@ -87,7 +87,8 @@ async function stripe<T>(env: Env, path: string, schema: z.ZodType<T>, body?: UR
       ...(idempotency ? { 'Idempotency-Key': idempotency } : {}),
     },
     body,
-    redirect: 'error',
+    // Workers reject redirect: 'error'. Manual keeps credentials from following redirects; non-2xx is rejected below.
+    redirect: 'manual',
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new Error('Stripe request failed.');
@@ -159,7 +160,7 @@ export async function beginCheckout(env: Env, actor: TenantContext, target: z.in
     const payer = await resolveEnvelope(env, tenantEnvelope(actor, crypto.randomUUID()));
     if (!payer || !isAdmin(payer)) throw new BillingInputError(checkoutRoleMessage);
     const session = await stripe(env, 'checkout/sessions', urlResult.extend({ id: sessionId, livemode: z.literal(false) }),
-      new URLSearchParams({ mode: 'subscription', 'payment_method_types[0]': 'card',
+      new URLSearchParams({ mode: 'subscription', 'allowed_payment_method_types[0]': 'card',
         'line_items[0][price]': priceMap(env)[target], 'line_items[0][quantity]': '1',
         success_url: origin, cancel_url: origin, expires_at: checkout.expires_at,
         ...(attempt.customer ? { customer: attempt.customer } : {}) }), 'stockroom-checkout-' + attempt.id);
