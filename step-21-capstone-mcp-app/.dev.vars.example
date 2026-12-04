@@ -1,0 +1,8 @@
+BETTER_AUTH_SECRET=replace-with-a-random-secret-for-local-development
+NEON_URL=postgresql://inventory_app:password@localhost:5432/stockroom_inventory
+CONFIRMATION_SECRET=replace-with-a-separate-random-secret-of-at-least-32-bytes
+# Optional Stripe test-mode plan purchase
+# STRIPE_SECRET_KEY=sk_test_placeholder
+# STRIPE_WEBHOOK_SECRET=whsec_placeholder
+# STRIPE_PRO_PRICE=price_pro
+# STRIPE_TEAM_PRICE=price_team

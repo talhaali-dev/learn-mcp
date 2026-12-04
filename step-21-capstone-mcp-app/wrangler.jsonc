@@ -1,0 +1,63 @@
+{
+  "name": "learn-mcp-step-21",
+  "main": "src/entry.ts",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "PUBLIC_URL": "http://localhost:8787"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-21-local",
+      "database_id": "00000000-0000-4000-8000-000000000000"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "PRICE_IMPORTS",
+        "queue": "learn-mcp-step-21-price-imports"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-21-price-imports",
+        "max_batch_size": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "learn-mcp-step-21-price-imports-dlq"
+      },
+      {
+        "queue": "learn-mcp-step-21-price-imports-dlq",
+        "max_batch_size": 5,
+        "max_retries": 10
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "name": "learn-mcp-step-21-approval",
+      "binding": "ORDER_APPROVAL",
+      "class_name": "OrderApprovalWorkflow"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COMPANY_USAGE",
+        "class_name": "CompanyUsage"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "CompanyUsage"
+      ]
+    }
+  ]
+}
