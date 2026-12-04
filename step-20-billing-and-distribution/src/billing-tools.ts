@@ -42,11 +42,14 @@ export function registerBilling(server: McpServer, env: Env, actor: TenantContex
   });
   registerAppTool(server, 'begin_plan_upgrade', {
     title: 'Open Stripe plan management',
-    description: 'When a company owner or admin explicitly asks to upgrade, open Stripe test Checkout for Pro or Team or open the existing customer’s billing portal. Never ask for card details. The plan changes only after a Stripe webhook.',
-    inputSchema: z.strictObject({ plan: paidPlan }),
+    description: 'When a company owner or admin explicitly asks to upgrade, return a link to Stripe test Checkout for Pro or Team or to the existing customer’s billing portal. Never ask for card details. The plan changes only after a Stripe webhook.',
+    inputSchema: z.strictObject({
+      plan: paidPlan,
+      delivery: z.enum(['link', 'url_prompt']).optional().describe('Use the default link for chat upgrades. Request url_prompt only when the caller explicitly wants MCP URL elicitation.'),
+    }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
     _meta: { ...toolOAuthMetadata('begin_plan_upgrade'), ui: { visibility: ['model', 'app'] } },
-  }, async ({ plan }, ctx) => {
+  }, async ({ plan, delivery }, ctx) => {
     if (!isAdmin(actor)) return failure(checkoutRoleMessage);
     const secret = env.CONFIRMATION_SECRET;
     if (!secret || secret.length < 32) return failure('Billing confirmations are unavailable.');
@@ -60,7 +63,7 @@ export function registerBilling(server: McpServer, env: Env, actor: TenantContex
     }
     try {
       const url = await beginCheckout(env, actor, plan);
-      if (requestCapabilities(ctx)?.elicitation?.url !== undefined) {
+      if (delivery === 'url_prompt' && requestCapabilities(ctx)?.elicitation?.url !== undefined) {
         const token = await codec.mint({ mode: 'url', digest, expires: Date.now() + 120_000, nonce: crypto.randomUUID() }, ctx);
         return inputRequired({ requestState: token, inputRequests: {
           checkout: inputRequired.elicitUrl({ message: 'Open Stripe to continue managing your company’s test subscription.', url }),
